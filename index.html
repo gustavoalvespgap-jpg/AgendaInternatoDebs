@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Internato: agenda, estudos e leituras</title>
+<meta name="claude:search" content="Planner para estudante de Medicina no internato: agenda de turnos hospitalares com criação por clique e arrastar para mover, checklist do dia montado a partir da agenda, rotina diária e dicas de como estudar conforme os compromissos e a energia, temas de estudo com pontos a estudar e controle de leituras. Visual editorial preto e off-white com modo escuro.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Syne:wght@800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide-react@0.383.0/dist/umd/lucide-react.min.js"></script>
+<style>
+*{box-sizing:border-box}
+:root{--a-bg:#e9e9e9;--a-fg:#0a0a0a;--b-bg:#050505;--b-fg:#f1f1f1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--a-bg:#151515;--a-fg:#ececec;--b-bg:#000;color-scheme:dark}}
+:root[data-theme=dark]{--a-bg:#151515;--a-fg:#ececec;--b-bg:#000;color-scheme:dark}
+html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--a-bg);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;background:none;border:0;color:inherit;padding:0}
+.ta,.tb{background:var(--bg);color:var(--fg)}
+.ta{--bg:var(--a-bg);--fg:var(--a-fg)}.tb{--bg:var(--b-bg);--fg:var(--b-fg)}
+.mu{color:color-mix(in srgb,var(--fg) 58%,transparent)}
+.hl{border-top:1px solid color-mix(in srgb,var(--fg) 16%,transparent)}
+.cd{background:color-mix(in srgb,var(--fg) 7%,transparent);border-radius:18px}
+.lb{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.hd{font-weight:800;letter-spacing:-.045em;line-height:.95;text-transform:uppercase;font-size:clamp(2.6rem,12vw,8.5rem)}
+.wd{font-family:Syne,Inter,sans-serif;font-weight:800;text-transform:uppercase}
+.pill{border-radius:999px;padding:.45rem 1rem;font-size:12.5px;font-weight:600;border:1.5px solid currentColor;transition:background .2s,color .2s}
+.pill.on,.pill:hover{background:var(--fg);color:var(--bg)}
+.in{background:transparent;border:0;border-bottom:1px solid color-mix(in srgb,var(--fg) 35%,transparent);color:inherit;padding:.45rem 0;font:inherit;font-size:14px;outline:0;width:100%;border-radius:0}
+.in:focus{border-color:var(--fg)}
+select.in option{background:var(--bg);color:var(--fg)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.bar{height:6px;border-radius:9px;background:color-mix(in srgb,var(--fg) 18%,transparent);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--fg);border-radius:9px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.ev{position:absolute;left:2px;right:2px;border-radius:9px;padding:4px 62px 4px 7px;overflow:hidden;font-size:12px;line-height:1.25;z-index:1;cursor:pointer;user-select:none}
+.cp .ev{font-size:10px;padding:2px 14px 2px 4px;border-radius:6px}
+.ev-hospital{background:var(--fg);color:var(--bg)}
+.ev-aula{border:1.5px solid var(--fg)}
+.ev-pessoal{border:1.5px dashed var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.ev-estudo{background:color-mix(in srgb,var(--fg) 14%,transparent);border-left:3px solid var(--fg)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="r"></div>
+<script>
+const {useState,useEffect,useRef}=React;
+const H=window.htm.default||window.htm,hc=React.createElement;
+const html=H.bind((t,p,...c)=>hc(t,p&&p.class!=null?{...p,className:p.class,class:undefined}:p,...c));
+const LR=window.lucideReact||{},I=n=>LR[n]||(()=>null);
+const [Sun,Moon,Plus,X,Check,Prev,Next,Flag,Pen,Trash,Mov]=['Sun','Moon','Plus','X','Check','ChevronLeft','ChevronRight','Flag','Pencil','Trash2','Move'].map(I);
+
+/* ---------- utilidades ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
+const ad=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d)};
+const wk=s=>ad(s,-((pd(s).getDay()+6)%7));
+const t2m=t=>{const[h,m]=t.split(':');return +h*60+ +m};
+const m2t=m=>`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
+const dur=m=>m>=60?`${Math.floor(m/60)}h${m%60?pad(m%60):''}`:`${m} min`;
+const uid=()=>Math.random().toString(36).slice(2,9);
+const TODAY=()=>iso(new Date());
+const DOW=['dom','seg','ter','qua','qui','sex','sáb'],MON=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const fmt=s=>{const d=pd(s);return `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}`};
+const STEPS=[['t','Teoria'],['f','Cards'],['q','Questões'],['r','Revisão']];
+const TL={hospital:'estágio ou plantão',aula:'aula',pessoal:'pessoal',estudo:'estudo'};
+const KL={fixed:'Compromisso',study:'Estudo',meal:'Refeição',rest:'Descanso',prep:'Preparo'};
+const tm=t=>{const a=t.s.length/4,i=t.it||[];return i.length?(a+i.filter(x=>x.x).length/i.length)/2:a};
+const mt=tp=>tp.length?tp.reduce((a,t)=>a+tm(t),0)/tp.length*100:0;
+const ckd=(d,S)=>{const E=S.ev.filter(e=>e.d===d),L=S.td.filter(x=>x.d===d);return[E.filter(x=>x.x).length+L.filter(x=>x.x).length,E.length+L.length]};
+
+/* ---------- dados: tudo começa vazio, só os 5 rodízios ---------- */
+const seed=()=>({name:'Débora Pelisson',energy:'medio',ev:[],td:[],rd:[],areas:['Clínica Médica','Cirurgia Geral','Pediatria','Ginecologia e Obstetrícia','Medicina Preventiva'].map((n,i)=>({id:'a'+i,n,tp:[]}))});
+/* limpa os exemplos das versões anteriores que ainda estejam salvos no navegador */
+const SEEDN=new Set(['Sepse e choque séptico','Síndromes coronarianas agudas','Insuficiência cardíaca','Cetoacidose diabética','Abdome agudo inflamatório','Trauma e ATLS','Hérnias da parede abdominal','Bronquiolite viral aguda','Desidratação e TRO','Calendário vacinal','Pré-eclâmpsia e eclâmpsia','Pré-natal de baixo risco','Hemorragia pós-parto','Vigilância epidemiológica','Níveis de prevenção','Estudos epidemiológicos','Diretriz Surviving Sepsis Campaign','Nelson: doenças respiratórias','Protocolo de pré-natal do Ministério da Saúde','ATLS 10ª edição','Evoluir pacientes da enfermaria','Revisar protocolo de sepse','Resolver 20 questões de GO','Ligar para a dentista']);
+const SEEDE=new Set(['Enfermaria Clínica Médica|07:00|13:00','Ambulatório de Pediatria|13:30|17:30','Discussão de caso|14:00|15:30','Plantão noturno|19:00|07:00','Aula teórica de GO|14:00|16:00','Treino|19:00|20:00','Jantar em família|20:00|22:00','Dentista|10:00|11:00']);
+const mig=x=>({...x,td:(x.td||[]).filter(t=>!SEEDN.has(t.t)),rd:(x.rd||[]).filter(r=>!SEEDN.has(r.n)),areas:x.areas.map(a=>({...a,tp:a.tp.filter(t=>!SEEDN.has(t.n))}))});
+const mig2=x=>({...x,ev:x.ev.filter(e=>e.auto||!SEEDE.has(`${e.n}|${e.s}|${e.e}`)),energy:{pos:'puxado',puxado:'medio'}[x.energy]||x.energy||'medio'});
+const load=()=>{for(const [k,f] of [['internato-v3',x=>x],['internato-v2',mig2],['internato-v1',x=>mig2(mig(x))]]){try{const x=JSON.parse(localStorage.getItem(k));if(x&&x.ev&&x.areas)return f(x)}catch(e){}}return seed()};
+
+/* ---------- agenda: ocupação e janelas livres ---------- */
+const busy=(d,E)=>{const p=ad(d,-1),r=[];E.forEach(e=>{const s=t2m(e.s),f=t2m(e.e);if(e.d===d)r.push({s,e:f>s?f:1440,ev:e});if(e.d===p&&f<=s)r.push({s:0,e:f,ev:e})});return r.sort((a,b)=>a.s-b.s)};
+const free=(d,E,lo=390,hi=1320)=>{let c=lo;const o=[];busy(d,E).forEach(b=>{if(Math.min(b.s,hi)-c>=25)o.push({s:c,e:Math.min(b.s,hi)});c=Math.max(c,b.e)});if(hi-c>=25)o.push({s:c,e:hi});return o};
+
+/* ---------- motor de estudo e rotina do dia (regras locais, 100% offline) ---------- */
+const NX=[['t','Estudo aprofundado','Leia com foco em conduta e diagnóstico diferencial; feche com 3 pontos-chave.',50,90,0],
+['f','Flashcards','Cards de conduta, doses e critérios, com recordação ativa.',20,30,1],
+['q','Questões comentadas','Resolva e leia todos os comentários; anote os erros.',25,45,1],
+['r','Revisão espaçada','Reveja cards e resumos antigos, priorizando o que errou.',20,30,1]];
+const ADV={leve:'Dia leve: use as janelas longas para estudo profundo e leitura de diretrizes.',medio:'Dia médio: um bloco mais profundo e o restante em revisão ativa.',puxado:'Dia puxado ou pós-plantão: no máximo 2 blocos curtos de revisão ativa. Sono e alimentação vêm primeiro.'};
+const EN=[['leve','Dia leve'],['medio','Dia médio'],['puxado','Dia puxado / pós-plantão']];
+const plan=(d,S,xs,lo)=>{
+ const en=S.energy,cap={leve:100,medio:75,puxado:45}[en]||75,mx={leve:4,medio:3,puxado:2}[en]||3,E=S.ev.filter(e=>!(e.auto&&e.d===d)).concat(xs||[]),c=[];
+ S.areas.forEach(a=>a.tp.forEach(t=>{const m=tm(t);if(m<1){const x=NX.find(n=>!t.s.includes(n[0]))||NX[0],nx=(t.it||[]).find(i=>!i.x);c.push({pr:(t.late?100:50)-Math.round(m*32),lb:x[1],tp:x[2]+(nx?` Foco: ${nx.t}.`:''),min:x[3],ideal:x[4],ti:x[5],name:t.n,why:t.late?'Tema marcado como atrasado.':`Menor domínio em ${a.n}.`})}}));
+ S.rd.forEach(r=>{if(r.tot>0&&r.rd<r.tot){const dl=r.due?Math.round((pd(r.due)-pd(d))/864e5):99;c.push({pr:dl<=7?90:30,lb:'Leitura de diretriz',tp:`Leia cerca de ${Math.min(15,r.tot-r.rd)} páginas e destaque as condutas.`,min:40,ideal:60,ti:0,name:r.n,why:dl<=7?`Prazo em ${Math.max(0,dl)} dia(s).`:'Leitura em andamento.'})}});
+ c.sort((a,b)=>b.pr-a.pr);
+ const W=free(d,E,lo||390),Q=[...W],used=new Set(),out=[];
+ while(Q.length&&out.length<mx){
+  const w=Q.shift(),len=w.e-w.s;
+  const pool=c.filter(x=>!used.has(x)&&x.min<=len&&(en!=='puxado'||x.ti)&&(x.ti||en==='leve'||len>=75));
+  const x=(len>=75?pool[0]:pool.find(x=>x.ti)||pool[0])||{lb:'Estudo livre',tp:'Cadastre temas em Estudos para a estratégia dizer exatamente o que estudar.',min:20,ideal:20,ti:1,name:'escolha um tema',why:'Nenhum tema ou leitura pendente cadastrado.'};
+  used.add(x);
+  const b=Math.max(20,Math.floor(Math.min(len,cap,x.ideal)/5)*5);
+  out.push({s:w.s,e:w.s+b,title:`${x.lb}: ${x.name}`,tip:x.tp,why:`${x.why} Janela de ${dur(len)}.`});
+  if(w.e-(w.s+b+10)>=25)Q.unshift({s:w.s+b+10,e:w.e});
+ }
+ return{out,total:W.reduce((a,w)=>a+w.e-w.s,0),W};
+};
+const routine=(d,S)=>{
+ const E=S.ev.filter(e=>!(e.auto&&e.d===d)),B=busy(d,E),en=S.energy,R=[],X=[],N=[];let lo=390;
+ const add=(s,e,k,n,tip)=>{e=Math.min(e,1439);if(e-s<15)return;R.push({s,e,k,n,tip});X.push({d,s:m2t(s),e:m2t(e)})};
+ B.forEach(b=>R.push({s:b.s,e:b.e,k:'fixed',n:b.ev.n,tip:`${b.ev.s} às ${b.ev.e}`}));
+ const sp=B.find(b=>b.s===0),nx=B.find(b=>b.s>0);
+ if(sp){const s=sp.e+30,e=Math.min(s+(en==='puxado'?330:270),nx?nx.s-60:1020);add(s,e,'rest','Sono após o plantão','Durma antes de qualquer outra coisa. Sem estudo até acordar.');lo=Math.max(lo,s,e)}
+ else if(nx&&nx.s<540){add(Math.max(300,nx.s-75),nx.s,'prep','Acordar, café e deslocamento','Deixe roupa e material prontos desde a noite anterior.');lo=nx.s}
+ else{add(420,450,'prep','Acordar e se organizar','Olhe a agenda e o checklist do dia.');lo=450}
+ const win=()=>free(d,[...E,...X],lo,1320);
+ const meal=(a,b,n,tip)=>{const w=win().find(w=>Math.min(w.e,b)-Math.max(w.s,a)>=30);if(w){const s=Math.max(w.s,a);add(s,Math.min(s+(en==='leve'?45:35),w.e),'meal',n,tip)}else N.push(`Sem janela para ${n.toLowerCase()}: leve um lanche e água.`)};
+ meal(690,870,'Almoço','Coma sentada, longe do celular. Energia boa rende mais que uma hora a mais de estudo.');
+ meal(1110,1290,'Jantar','Refeição leve, para sobrar energia para o resto da noite.');
+ const nt=B.find(b=>b.ev.d===d&&b.ev.e<=b.ev.s);
+ if(nt){const w=win().filter(w=>w.s<nt.s-45&&w.e-w.s>=60).pop();if(w){const e=Math.min(w.e,nt.s-45);add(Math.max(w.s,e-90),e,'rest','Descanso antes do plantão','Deite, mesmo que não durma. Deixe lanche e material prontos.')}}
+ const P=plan(d,S,X,lo);
+ P.out.forEach(p=>add(p.s,p.e,'study',p.title,`${p.tip} ${p.why}`));
+ if(!nt)add(1320,1350,'rest','Desacelerar e dormir','Sem telas. O sono consolida o que você estudou.');
+ R.sort((a,b)=>a.s-b.s);
+ /* como estudar neste dia, a partir dos compromissos, das janelas e da energia */
+ const T=[],hrs=B.reduce((a,b)=>a+b.e-b.s,0),hosp=B.some(b=>b.ev.k==='hospital'),lg=[...P.W].sort((a,b)=>(b.e-b.s)-(a.e-a.s))[0];
+ T.push(B.length?`Você tem ${B.length} compromisso(s) fixo(s), que somam ${dur(hrs)}. Sobram ${dur(P.total)} livres em ${P.W.length} janela(s) para estudo.`:`Nenhum compromisso fixo neste dia. Você tem ${dur(P.total)} livres para estudo.`);
+ T.push(!P.W.length?'Não há janela útil hoje. A meta é descansar. Se der, 10 minutos de cards no celular entre uma tarefa e outra.':en==='puxado'?'Dia puxado: estude só com recordação ativa (cards e questões comentadas) em blocos curtos. Evite tema novo e leitura densa, porque o cansaço derruba a retenção.':lg&&lg.e-lg.s>=75?`Use a janela das ${m2t(lg.s)} (${dur(lg.e-lg.s)}) para o conteúdo mais pesado, como tema novo ou diretriz. Nas janelas curtas, deixe só cards e questões.`:'Suas janelas são curtas. Não comece tema novo agora: em 25 a 45 minutos rendem mais as questões comentadas e os flashcards.');
+ if(sp)T.push('Você saiu de um plantão: durma antes de estudar. Estudar sem dormir rende pouco e piora a memória. Depois do sono, só revisão leve.');
+ if(nt)T.push('Há plantão esta noite: estude antes, em blocos leves, e descanse. Se houver pausa durante o plantão, use para cards no celular, sem tema novo.');
+ if(hosp&&!sp)T.push('Aproveite o que você vive no hospital: anote 2 casos do dia e estude o tema deles depois do turno. Casos reais fixam melhor que leitura solta.');
+ if(P.W.some(w=>w.s>=1200)&&en!=='leve')T.push('À noite, prefira revisão e questões, e pare 30 minutos antes de dormir, sem telas.');
+ T.push(S.areas.some(a=>a.tp.length)||S.rd.length?(P.out[0]?`Prioridade do dia: ${P.out[0].title}.`:'Sem bloco de estudo possível neste dia.'):'Cadastre temas em Estudos e leituras em Leituras para eu dizer exatamente o que estudar em cada bloco.');
+ return{R,N,P,T,sp:!!sp};
+};
+
+/* ---------- edição inline ---------- */
+const Ed=({v,onSave,cls})=>{const [e,setE]=useState(false),[t,setT]=useState(v),sk=useRef(false);const save=()=>{if(sk.current){sk.current=false;return}if(t.trim()&&t.trim()!==v)onSave(t.trim());setE(false)};return e?html`<input autoFocus aria-label="Editar texto" class="in !py-1" value=${t} onChange=${x=>setT(x.target.value)} onBlur=${save} onKeyDown=${x=>{if(x.key==='Enter')save();else if(x.key==='Escape'){sk.current=true;setE(false)}}}/>`:html`<span class="inline-flex items-start gap-1.5"><span class=${cls||''}>${v}</span><button aria-label="Editar" title="Editar" class="opacity-80 shrink-0 mt-0.5" onClick=${()=>{sk.current=false;setT(v);setE(true)}}><${Pen} size=${14}/></button></span>`};
+const Chk=({on,go})=>html`<button aria-label="Marcar como feito" onClick=${go} class="w-5 h-5 rounded-full shrink-0 grid place-items-center" style=${{border:'2px solid var(--fg)',background:on?'var(--fg)':'transparent',color:'var(--bg)'}}>${on?html`<${Check} size=${12} strokeWidth=${3}/>`:null}</button>`;
+const ib='opacity-75 hover:opacity-100';
+
+/* ---------- calendário: clicar para criar, clicar para editar, arrastar para mover ---------- */
+const P=.85,H0=360,gt=n=>({display:'grid',gridTemplateColumns:`28px repeat(${n},1fr)`});
+let jd=false;
+const drag=(e,b,d,mv)=>{
+ if(b.ev.d!==d||e.button>0)return;
+ if(!(e.pointerType==='mouse'||e.target.closest('[data-h]')))return;
+ if(e.target.closest('button:not([data-h])'))return;
+ const el=e.currentTarget,x0=e.clientX,y0=e.clientY,s0=t2m(b.ev.s);let m=false;
+ try{el.setPointerCapture(e.pointerId)}catch(x){}
+ const mo=v=>{const dx=v.clientX-x0,dy=v.clientY-y0;if(Math.abs(dx)+Math.abs(dy)>6)m=true;if(m){el.style.transform=`translate(${dx}px,${dy}px)`;el.style.zIndex=5;el.style.opacity='.85'}};
+ const up=v=>{el.removeEventListener('pointermove',mo);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);el.style.transform='';el.style.zIndex='';el.style.opacity='';
+  if(!m)return;jd=true;setTimeout(()=>{jd=false},60);
+  if(v.type==='pointercancel')return;
+  const c=document.elementsFromPoint(v.clientX,v.clientY).find(n=>n.dataset&&n.dataset.day);
+  mv(b.ev.id,c?c.dataset.day:d,Math.max(0,Math.min(1425,Math.round((s0+(v.clientY-y0)/P)/15)*15)))};
+ el.addEventListener('pointermove',mo);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)
+};
+const Col=({d,S,del,compact,edit,move,create})=>{
+ const F=compact?[]:free(d,S.ev);
+ return html`<div data-day=${d} title="Clique em um horário vazio para criar um compromisso" class=${'relative '+(compact?'cp':'')} style=${{height:1080*P,cursor:'cell',borderLeft:'1px solid color-mix(in srgb,var(--fg) 16%,transparent)'}} onClick=${e=>{if(e.target===e.currentTarget)create(d,Math.min(1380,Math.floor((H0+e.nativeEvent.offsetY/P)/15)*15))}}>
+  ${[...Array(18)].map((_,i)=>html`<div key=${i} class="hl absolute inset-x-0 pointer-events-none" style=${{top:i*60*P}}/>`)}
+  ${F.map(w=>html`<div key=${w.s} class="absolute inset-x-1 rounded-lg mu p-1.5 text-[11px] pointer-events-none" style=${{top:(w.s-H0)*P,height:(w.e-w.s)*P,border:'1px dashed color-mix(in srgb,var(--fg) 30%,transparent)'}}>livre, ${dur(w.e-w.s)}</div>`)}
+  ${busy(d,S.ev).filter(b=>b.e>H0).map(b=>{const s=Math.max(b.s,H0);return html`<div key=${b.ev.id+b.s} class=${'ev ev-'+b.ev.k+(b.ev.x?' opacity-50':'')} onClick=${()=>{if(!jd)edit(b.ev)}} onPointerDown=${e=>drag(e,b,d,move)} style=${{top:(s-H0)*P,height:Math.max((b.e-s)*P-2,20)}}>
+   <b class=${'block font-semibold '+(b.ev.x?'line-through':'')}>${b.ev.n}</b>${!compact&&html`<span class="opacity-70">${b.ev.s} às ${b.ev.e}</span>`}
+   ${b.ev.d===d&&html`<button data-h="1" aria-label="Arrastar para mudar de horário ou de dia" title="Arrastar para mover" class=${'absolute opacity-70 cursor-grab '+(compact?'top-0.5 right-0.5':'top-1.5 right-[42px]')} style=${{touchAction:'none'}}><${Mov} size=${compact?10:13}/></button>`}
+   ${!compact&&html`<span><button aria-label="Editar compromisso" title="Editar" class="absolute top-1.5 right-6 opacity-70"><${Pen} size=${13}/></button><button aria-label="Excluir compromisso" title="Excluir" class="absolute top-1.5 right-1.5 opacity-70" onClick=${e=>{e.stopPropagation();del(b.ev.id)}}><${Trash} size=${13}/></button></span>`}</div>`})}
+ </div>`};
+const Cal=({days,S,del,onPick,edit,move,create})=>{
+ const single=days.length===1,td=TODAY();
+ return html`<div class="overflow-x-auto"><div style=${{minWidth:single?0:560}}>
+  ${!single&&html`<div class="mb-2" style=${gt(7)}><span/>${days.map(d=>html`<button key=${d} onClick=${()=>onPick(d)} class=${'lb py-1.5 rounded-full '+(d===td?'bg-[var(--fg)] text-[var(--bg)]':'')}>${DOW[pd(d).getDay()]} ${pd(d).getDate()}</button>`)}</div>`}
+  <div class="max-h-[640px] overflow-y-auto" style=${gt(days.length)}>
+   <div class="relative">${[...Array(18)].map((_,i)=>html`<span key=${i} class="mu absolute text-[10px]" style=${{top:i*60*P-6}}>${pad(i+6)}h</span>`)}</div>
+   ${days.map(d=>html`<${Col} key=${d} d=${d} S=${S} del=${del} edit=${edit} move=${move} create=${create} compact=${!single}/>`)}
+  </div></div></div>`};
+
+const PRE=[['Enfermaria','hospital','07:00','13:00'],['Ambulatório','hospital','13:30','17:30'],['Plantão noturno','hospital','19:00','07:00'],['Aula teórica','aula','14:00','16:00'],['Compromisso pessoal','pessoal','19:00','20:00']];
+const AddEv=({day,setS,ed,done,ser,pre,jump})=>{
+ const [f,setF]=useState({n:'',k:'hospital',d:day,s:'07:00',e:'13:00',r:'0'}),[er,setEr]=useState('');
+ useEffect(()=>{if(!ed)setF(f=>({...f,d:day}))},[day]);
+ useEffect(()=>{if(pre)setF(f=>({...f,d:pre.d,s:pre.s,e:pre.e}))},[pre]);
+ useEffect(()=>{if(ed)setF({n:ed.n,k:ed.k,d:ed.d,s:ed.s,e:ed.e,r:'0'})},[ed]);
+ const u=k=>e=>{setEr('');setF({...f,[k]:e.target.value})};
+ const go=()=>{
+  if(!f.n.trim()){setEr('Digite o título do compromisso.');return}
+  if(!f.d||!f.s||!f.e){setEr('Informe a data, o início e o fim.');return}
+  if(ed){setS(s=>({...s,ev:s.ev.map(x=>x.id===ed.id?{...x,n:f.n.trim(),k:f.k,d:f.d,s:f.s,e:f.e,auto:0}:x)}));done();setF({...f,n:''});jump(f.d);setEr('Alterações salvas.');return}
+  const ds=f.r==='w'?[...Array(8)].map((_,i)=>ad(f.d,i*7)):f.r==='u'?[...Array(14)].map((_,i)=>ad(f.d,i)).filter(x=>{const g=pd(x).getDay();return g>0&&g<6}):[f.d];
+  setS(s=>({...s,ev:[...s.ev,...ds.map(d=>({id:uid(),d,s:f.s,e:f.e,n:f.n.trim(),k:f.k}))]}));setF({...f,n:''});jump(f.d);setEr(`Compromisso adicionado em ${fmt(f.d)}.`)};
+ return html`<div id="form-ev" class="cd p-4 mb-4">${ed&&html`<p class="text-sm font-semibold mb-3">Editando compromisso</p>`}
+  <div class="flex flex-wrap gap-2 mb-4">${PRE.map(p=>html`<button key=${p[0]} class="pill" onClick=${()=>setF({...f,n:p[0],k:p[1],s:p[2],e:p[3]})}>${p[0]}</button>`)}</div>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3 items-end">
+   <input class="in col-span-2" placeholder="Título do compromisso" value=${f.n} onChange=${u('n')} onKeyDown=${e=>e.key==='Enter'&&go()}/>
+   <select class="in" value=${f.k} onChange=${u('k')}><option value="hospital">Estágio ou plantão</option><option value="aula">Aula</option><option value="pessoal">Pessoal</option><option value="estudo">Estudo</option></select>
+   <input type="date" class="in" value=${f.d} onChange=${u('d')}/>
+   <label class="text-xs mu">Início<input type="time" class="in" value=${f.s} onChange=${u('s')}/></label>
+   <label class="text-xs mu">Fim (depois da meia-noite vale para o dia seguinte)<input type="time" class="in" value=${f.e} onChange=${u('e')}/></label>
+   ${ed?html`<span/>`:html`<select class="in" value=${f.r} onChange=${u('r')}><option value="0">Não repetir</option><option value="w">Toda semana, 8 semanas</option><option value="u">Seg a sex, 2 semanas</option></select>`}
+   <div class=${(ed?'col-span-2 md:col-span-4 ':'')+'flex flex-wrap gap-2'}><button class="pill on" onClick=${go}>${ed?'Salvar alterações':'Adicionar na agenda'}</button>${ed&&html`<button class="pill" onClick=${()=>{done();setF({...f,n:''})}}>Cancelar</button>`}${ed&&html`<button class="pill" onClick=${()=>{setS(s=>({...s,ev:s.ev.filter(x=>x.id!==ed.id)}));done()}}>Excluir</button>`}${ed&&ser>1&&html`<button class="pill" onClick=${()=>{setS(s=>({...s,ev:s.ev.filter(x=>!(x.n===ed.n&&x.s===ed.s&&x.e===ed.e&&x.k===ed.k))}));done()}}>Excluir os ${ser} iguais</button>`}</div>
+  </div>${er&&html`<p class="text-sm mt-3 font-semibold" role="status">${er}</p>`}</div>`};
+
+/* ---------- checklist: montado a partir da agenda do dia + tarefas próprias ---------- */
+const Todo=({day,S,setS,edit})=>{
+ const [t,setT]=useState('');
+ const E=S.ev.filter(e=>e.d===day).sort((a,b)=>t2m(a.s)-t2m(b.s)),L=S.td.filter(x=>x.d===day),[dn,n]=ckd(day,S);
+ const upT=f=>setS(s=>({...s,td:f(s.td)})),upE=f=>setS(s=>({...s,ev:f(s.ev)}));
+ const add=()=>{if(t.trim()){upT(a=>[...a,{id:uid(),d:day,t:t.trim(),x:0}]);setT('')}};
+ return html`<div class="cd p-5 self-start"><div class="flex justify-between items-baseline"><h3 class="font-bold text-lg tracking-tight">Checklist do dia</h3><span class="text-sm mu">${dn} de ${n}</span></div>
+  <p class="text-xs mu mt-1">Montado a partir da agenda deste dia. Acrescente as suas próprias tarefas abaixo.</p>
+  <div class="bar my-3"><i style=${{width:(n?dn/n*100:0)+'%'}}/></div>
+  ${!n&&html`<p class="text-sm mu py-3">Nada na agenda deste dia ainda. Adicione um compromisso ou uma tarefa.</p>`}
+  ${E.map(x=>html`<div key=${x.id} class="hl flex items-center gap-3 py-2.5"><${Chk} on=${x.x} go=${()=>upE(a=>a.map(y=>y.id===x.id?{...y,x:y.x?0:1}:y))}/>
+   <div class="flex-1 min-w-0 text-sm"><span class=${x.x?'line-through mu':''}>${x.n}</span><div class="text-xs mu">${x.s} às ${x.e}, ${TL[x.k]}</div></div>
+   <button aria-label="Editar compromisso" title="Editar" class=${ib} onClick=${()=>edit(x)}><${Pen} size=${14}/></button>
+   <button aria-label="Excluir da agenda" title="Excluir da agenda" class=${ib} onClick=${()=>upE(a=>a.filter(y=>y.id!==x.id))}><${Trash} size=${14}/></button></div>`)}
+  ${L.length>0&&E.length>0&&html`<p class="text-xs mu mt-3 pt-3 hl">Minhas tarefas</p>`}
+  ${L.map(x=>html`<div key=${x.id} class="hl flex items-center gap-3 py-2.5"><${Chk} on=${x.x} go=${()=>upT(a=>a.map(y=>y.id===x.id?{...y,x:y.x?0:1}:y))}/>
+   <div class="flex-1 min-w-0 text-sm"><${Ed} v=${x.t} cls=${x.x?'line-through mu':''} onSave=${v=>upT(a=>a.map(y=>y.id===x.id?{...y,t:v}:y))}/></div>
+   <button aria-label="Levar para o dia seguinte" title="Levar para o dia seguinte" class=${ib} onClick=${()=>upT(a=>a.map(y=>y.id===x.id?{...y,d:ad(y.d,1)}:y))}><${Next} size=${14}/></button>
+   <button aria-label="Excluir tarefa" title="Excluir tarefa" class=${ib} onClick=${()=>upT(a=>a.filter(y=>y.id!==x.id))}><${Trash} size=${14}/></button></div>`)}
+  <input class="in mt-3" placeholder="Nova tarefa e Enter" value=${t} onChange=${e=>setT(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&add()}/></div>`};
+
+/* ---------- estudos: especialidade > tema > o que estudar ---------- */
+const Topic=({t,tp,up,aid,areas,mv})=>{
+ const [ni,setNi]=useState(''),it=t.it||[];
+ const addI=()=>{if(ni.trim()){tp(t.id,x=>({...x,it:[...(x.it||[]),{id:uid(),t:ni.trim(),x:0}]}));setNi('')}};
+ const ti=(id,f)=>tp(t.id,x=>({...x,it:(x.it||[]).map(i=>i.id===id?f(i):i)}));
+ return html`<div class="hl py-4">
+  <div class="flex justify-between gap-2 font-semibold"><${Ed} v=${t.n} onSave=${v=>tp(t.id,x=>({...x,n:v}))}/>
+   <span class="flex gap-3 shrink-0 items-start"><button title="Marcar como atrasado" aria-label="Marcar como atrasado" class=${t.late?'':'opacity-60'} onClick=${()=>tp(t.id,x=>({...x,late:!x.late}))}><${Flag} size=${15} fill=${t.late?'currentColor':'none'}/></button>
+   <button title="Excluir tema" aria-label="Excluir tema" class=${ib} onClick=${()=>up(x=>({...x,tp:x.tp.filter(y=>y.id!==t.id)}))}><${Trash} size=${15}/></button></span></div>
+  ${areas.length>1&&html`<select aria-label="Mover tema para outra especialidade" class="in !w-auto !py-0.5 text-xs mu mt-1" value="" onChange=${e=>e.target.value&&mv(t,e.target.value)}><option value="">Mover para outra especialidade</option>${areas.filter(x=>x.id!==aid).map(x=>html`<option key=${x.id} value=${x.id}>${x.n}</option>`)}</select>`}
+  <div class="flex flex-wrap gap-1.5 mt-2">${STEPS.map(([k,l])=>html`<button key=${k} class=${'pill !py-1 !px-3 !text-[11.5px] '+(t.s.includes(k)?'on':'')} onClick=${()=>tp(t.id,x=>({...x,s:x.s.includes(k)?x.s.replace(k,''):x.s+k}))}>${l}</button>`)}</div>
+  <p class="text-xs mu mt-3">O que preciso estudar${it.length?`, ${it.filter(i=>i.x).length} de ${it.length} feitos`:''}</p>
+  ${it.map(i=>html`<div key=${i.id} class="flex items-center gap-2.5 py-1.5 text-sm"><${Chk} on=${i.x} go=${()=>ti(i.id,y=>({...y,x:y.x?0:1}))}/>
+   <div class="flex-1 min-w-0"><${Ed} v=${i.t} cls=${i.x?'line-through mu':''} onSave=${v=>ti(i.id,y=>({...y,t:v}))}/></div>
+   <button title="Excluir" aria-label="Excluir ponto de estudo" class=${ib} onClick=${()=>tp(t.id,x=>({...x,it:(x.it||[]).filter(y=>y.id!==i.id)}))}><${Trash} size=${13}/></button></div>`)}
+  <input class="in mt-1" placeholder="Ex.: critérios diagnósticos. Enter para adicionar" value=${ni} onChange=${e=>setNi(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&addI()}/></div>`};
+const Area=({a,areas,setS})=>{
+ const [nt,setNt]=useState('');
+ const up=f=>setS(s=>({...s,areas:s.areas.map(x=>x.id===a.id?f(x):x)}));
+ const tp=(id,f)=>up(x=>({...x,tp:x.tp.map(t=>t.id===id?f(t):t)}));
+ const mv=(t,to)=>setS(s=>({...s,areas:s.areas.map(x=>x.id===a.id?{...x,tp:x.tp.filter(y=>y.id!==t.id)}:x.id===to?{...x,tp:[...x.tp,t]}:x)}));
+ const m=mt(a.tp);
+ return html`<div class="cd p-5">
+  <div class="flex justify-between items-baseline gap-3"><h3 class="font-bold text-lg tracking-tight"><${Ed} v=${a.n} onSave=${v=>up(x=>({...x,n:v}))}/></h3><span class="wd text-2xl">${Math.round(m)}%</span></div>
+  <div class="bar my-3"><i style=${{width:m+'%'}}/></div>
+  ${!a.tp.length&&html`<p class="text-sm mu pb-3">Nenhum tema ainda. Adicione o primeiro abaixo e liste o que precisa estudar nele.</p>`}
+  ${a.tp.map(t=>html`<${Topic} key=${t.id} t=${t} tp=${tp} up=${up} aid=${a.id} areas=${areas} mv=${mv}/>`)}
+  <input class="in mt-2" placeholder="Novo tema desta especialidade e Enter" value=${nt} onChange=${e=>setNt(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&nt.trim()){up(x=>({...x,tp:[...x.tp,{id:uid(),n:nt.trim(),s:'',late:false,it:[]}]}));setNt('')}}}/>
+  <button class="flex items-center gap-1.5 text-xs underline mt-5" onClick=${()=>setS(s=>({...s,areas:s.areas.filter(x=>x.id!==a.id),rd:s.rd.map(r=>r.a===a.id?{...r,a:''}:r)}))}><${Trash} size=${13}/>Excluir especialidade e seus temas</button></div>`};
+const AddArea=({setS})=>{const [n,setN]=useState('');const go=()=>{if(n.trim()){setS(s=>({...s,areas:[...s.areas,{id:uid(),n:n.trim(),tp:[]}]}));setN('')}};return html`<div class="flex items-end gap-4 mt-6 max-w-md"><input class="in" placeholder="Nova especialidade ou rodízio" value=${n} onChange=${e=>setN(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&go()}/><button class="pill on shrink-0" onClick=${go}>Adicionar</button></div>`};
+
+/* ---------- leituras ---------- */
+const Reading=({r,S,setS})=>{
+ const up=f=>setS(s=>({...s,rd:s.rd.map(x=>x.id===r.id?f(x):x)}));
+ const set=v=>up(x=>({...x,rd:Math.max(0,Math.min(x.tot||0,+v||0))}));
+ const p=r.tot?Math.min(100,Math.round(r.rd/r.tot*100)):0,dl=r.due?Math.round((pd(r.due)-pd(TODAY()))/864e5):null;
+ return html`<div class="cd p-5">
+  <h4 class="font-bold tracking-tight text-lg"><${Ed} v=${r.n} onSave=${v=>up(x=>({...x,n:v}))}/></h4>
+  <select aria-label="Especialidade" class="in !w-auto !py-0.5 text-xs mu" value=${r.a} onChange=${e=>up(x=>({...x,a:e.target.value}))}><option key="none" value="">Sem especialidade</option>${S.areas.map(a=>html`<option key=${a.id} value=${a.id}>${a.n}</option>`)}</select>
+  <div class="bar my-3"><i style=${{width:p+'%'}}/></div>
+  <p class="text-sm">${r.rd} de ${r.tot} págs: ${p}% lida, ${100-p}% restante</p>
+  <div class="flex flex-wrap items-center gap-2 mt-1"><span class=${'text-xs '+(dl!==null&&dl<0?'underline':'mu')}>${dl===null?'Sem prazo':dl<0?'Prazo vencido':dl===0?'Vence hoje':`Prazo em ${dl} dia(s)`}</span><input type="date" aria-label="Prazo" class="in !w-auto !py-0.5 text-xs" value=${r.due||''} onChange=${e=>up(x=>({...x,due:e.target.value}))}/></div>
+  <div class="flex flex-wrap items-center gap-2 mt-4"><button class="pill" onClick=${()=>set(r.rd+5)}>+5 págs</button><button class="pill" onClick=${()=>set(r.rd+10)}>+10 págs</button>
+   <span class="ml-auto flex items-center gap-3 text-xs mu"><label class="flex items-center gap-2">Lidas<input type="number" min="0" max=${r.tot} class="in !w-14 text-center" value=${r.rd} onChange=${e=>set(e.target.value)}/></label><label class="flex items-center gap-2">Total<input type="number" min="0" class="in !w-14 text-center" value=${r.tot} onChange=${e=>up(x=>({...x,tot:Math.max(0,+e.target.value||0)}))}/></label></span></div>
+  <button class="flex items-center gap-1.5 text-xs underline mt-4" onClick=${()=>setS(s=>({...s,rd:s.rd.filter(x=>x.id!==r.id)}))}><${Trash} size=${13}/>Excluir leitura</button></div>`};
+const AddRd=({S,setS})=>{
+ const [f,setF]=useState({n:'',a:(S.areas[0]||{}).id||'',tot:'',rd:'',due:''});const u=k=>e=>setF({...f,[k]:e.target.value});
+ const go=()=>{if(f.n.trim()&&+f.tot>0){setS(s=>({...s,rd:[...s.rd,{id:uid(),n:f.n.trim(),a:f.a,tot:+f.tot,rd:Math.min(+f.rd||0,+f.tot),due:f.due}]}));setF({...f,n:'',tot:'',rd:'',due:''})}};
+ return html`<div class="cd p-5 mt-8"><h3 class="font-bold text-lg tracking-tight">Adicionar leitura</h3><p class="text-sm mu mb-3">Livro, diretriz, protocolo ou artigo. Se você já começou, informe as páginas lidas.</p>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3 items-end">
+   <input class="in col-span-2" placeholder="O que você está lendo ou precisa ler" value=${f.n} onChange=${u('n')}/>
+   <select class="in" aria-label="Especialidade" value=${f.a} onChange=${u('a')}><option key="none" value="">Sem especialidade</option>${S.areas.map(a=>html`<option key=${a.id} value=${a.id}>${a.n}</option>`)}</select>
+   <label class="text-xs mu">Total de págs<input type="number" min="1" class="in" value=${f.tot} onChange=${u('tot')}/></label>
+   <label class="text-xs mu">Já li (págs)<input type="number" min="0" class="in" value=${f.rd} onChange=${u('rd')}/></label>
+   <label class="text-xs mu">Prazo (opcional)<input type="date" class="in" value=${f.due} onChange=${u('due')}/></label>
+   <button class="pill on col-span-2 w-fit" onClick=${go}>Adicionar leitura</button></div></div>`};
+
+/* ---------- seção e app ---------- */
+const Sec=({id,tone,tag,right,title,al,children})=>html`<section id=${id} class=${tone+' px-5 md:px-10 py-8 md:py-12'}><div class="max-w-6xl mx-auto">
+ <div class="flex justify-between gap-4 lb mu"><span>${tag}</span><span>${right}</span></div>
+ <h2 class=${'hd mt-6 '+(al==='right'?'text-right':'')}>${title}</h2>${children}</div></section>`;
+const go=id=>{const e=document.getElementById(id);e&&e.scrollIntoView({behavior:'smooth'})};
+
+function App(){
+ const [S,setRaw]=useState(load),[day,setDay]=useState(TODAY()),[view,setView]=useState('dia'),[add,setAdd]=useState(false),[ed,setEd]=useState(null),[pre,setPre]=useState(null),[U,setU]=useState([]),[sh,setSh]=useState(0),Sr=useRef(S),lt=useRef(0);
+ Sr.current=S;
+ const setS=f=>{const p=Sr.current,n=typeof f==='function'?f(p):f;if(n===p)return;const t=Date.now();if(t-lt.current>800)setU(u=>[...u.slice(-19),p]);lt.current=t;Sr.current=n;setRaw(n);setSh(t)};
+ const undo=()=>{if(!U.length)return;const p=U[U.length-1];setU(U.slice(0,-1));Sr.current=p;lt.current=0;setRaw(p);setSh(0)};
+ useEffect(()=>{if(!sh)return;const t=setTimeout(()=>setSh(0),9000);return()=>clearTimeout(t)},[sh]);
+ const [th,setTh]=useState(()=>{try{return localStorage.getItem('internato-th')}catch(e){return null}});
+ useEffect(()=>{try{localStorage.setItem('internato-v3',JSON.stringify(S))}catch(e){}},[S]);
+ useEffect(()=>{if(th){document.documentElement.dataset.theme=th;try{localStorage.setItem('internato-th',th)}catch(e){}}},[th]);
+ const dark=th?th==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+ const del=id=>setS(s=>({...s,ev:s.ev.filter(e=>e.id!==id)}));
+ const focusForm=()=>setTimeout(()=>{go('form-ev');const i=document.querySelector('#form-ev input');i&&i.focus()},90);
+ const startEdit=e=>{setPre(null);setEd(e);setAdd(true);focusForm()};
+ const create=(d,m)=>{setEd(null);setPre({d,s:m2t(m),e:m2t(Math.min(m+60,1439))});setAdd(true);setDay(d);focusForm()};
+ const move=(id,d,m)=>setS(s=>({...s,ev:s.ev.map(x=>{if(x.id!==id)return x;let du=t2m(x.e)-t2m(x.s);if(du<=0)du+=1440;return{...x,d,s:m2t(m),e:m2t((m+du)%1440),auto:0}})}));
+ const days=view==='dia'?[day]:[...Array(7)].map((_,i)=>ad(wk(day),i)),step=view==='dia'?1:7;
+ const td=TODAY(),fTd=free(td,S.ev).reduce((a,w)=>a+w.e-w.s,0),[c0,c1]=ckd(td,S);
+ const tot=S.areas.length?Math.round(S.areas.reduce((a,x)=>a+mt(x.tp),0)/S.areas.length):0;
+ const RT=routine(day,S),applied=S.ev.some(e=>e.auto&&e.d===day);
+ const apply=()=>setS(s=>({...s,ev:[...s.ev.filter(e=>!(e.auto&&e.d===day)),...RT.R.filter(r=>r.k!=='fixed').map(r=>({id:uid(),d:day,s:m2t(r.s),e:m2t(r.e),n:r.n,k:r.k==='study'?'estudo':'pessoal',auto:1}))]}));
+ const [a0,...a1]=S.name.toUpperCase().split(' '),hr=new Date().getHours();
+ const stat=(l,v)=>html`<div><div class="mu text-xs">${l}</div><div class="font-semibold text-base">${v}</div></div>`;
+ const grp=[['Lendo agora',S.rd.filter(r=>r.tot>0&&r.rd>0&&r.rd<r.tot)],['Preciso ler',S.rd.filter(r=>!(r.tot>0&&r.rd>0))],['Concluídas',S.rd.filter(r=>r.tot>0&&r.rd>=r.tot)]];
+
+ return html`<main>
+ <section id="topo" class="tb px-5 md:px-10 pt-5 pb-8 min-h-[80svh] flex flex-col"><div class="max-w-6xl w-full mx-auto flex-1 flex flex-col">
+  <nav class="flex items-center justify-between gap-4"><span class="wd text-3xl">MED</span>
+   <div class="flex items-center gap-4 sm:gap-6 lb overflow-x-auto py-2">
+    ${[['agenda','Agenda'],['estrategia','Estratégia'],['estudos','Estudos'],['leituras','Leituras']].map(([i,l])=>html`<button key=${i} onClick=${()=>go(i)}>${l}</button>`)}
+    <button aria-label="Alternar modo claro e escuro" onClick=${()=>setTh(dark?'light':'dark')}>${dark?html`<${Sun} size=${16}/>`:html`<${Moon} size=${16}/>`}</button></div></nav>
+  <div class="flex-1 grid md:grid-cols-[230px_1fr] gap-10 items-end mt-14">
+   <div class="space-y-5">${stat('Hoje',`${busy(td,S.ev).length} compromissos`)}${stat('Tempo livre',dur(fTd))}${stat('Checklist',`${c0} de ${c1} feitos`)}${stat('Domínio geral',tot+'%')}</div>
+   <div class="md:text-right"><p class="mu text-sm mb-3">${hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite'}, doutora. Seu internato em um só lugar.</p>
+    <h1 class="wd leading-[.95]" style=${{fontSize:'clamp(2.6rem,10.5vw,8rem)'}}>${a0}<br/>${a1.join(' ')}</h1>
+    </div></div></div></section>
+
+ <${Sec} id="agenda" tone="ta" tag="Turnos, aulas e compromissos" right=${fmt(day)} title="Agenda" al="right">
+  <div class="flex flex-wrap items-center gap-3 mt-8 mb-4">
+   <button aria-label="Anterior" class="pill !p-2" onClick=${()=>setDay(ad(day,-step))}><${Prev} size=${14}/></button>
+   <span class="font-semibold min-w-[8rem] text-center">${view==='dia'?fmt(day):`Semana de ${fmt(wk(day))}`}</span>
+   <button aria-label="Próximo" class="pill !p-2" onClick=${()=>setDay(ad(day,step))}><${Next} size=${14}/></button>
+   <button class="pill" onClick=${()=>setDay(td)}>Hoje</button>
+   <span class="flex flex-wrap gap-1.5 ml-auto"><button class=${'pill '+(view==='dia'?'on':'')} onClick=${()=>setView('dia')}>Dia</button><button class=${'pill '+(view==='semana'?'on':'')} onClick=${()=>setView('semana')}>Semana</button>
+   <button class=${'pill flex items-center gap-1.5 !px-4 '+(add?'':'on')} onClick=${()=>{setPre(null);setAdd(!add);setEd(null)}}>${add?'Fechar formulário':html`<${Plus} size=${14}/>Novo compromisso`}</button></span></div>
+  ${!S.ev.length&&html`<p class="text-sm mb-3">Sua agenda está vazia. Clique em um horário do calendário ou em Novo compromisso para começar.</p>`}
+  ${add&&html`<${AddEv} day=${day} setS=${setS} ed=${ed} pre=${pre} jump=${setDay} ser=${ed?S.ev.filter(x=>x.n===ed.n&&x.s===ed.s&&x.e===ed.e&&x.k===ed.k).length:0} done=${()=>setEd(null)}/>`}
+  <div class="grid lg:grid-cols-[1fr_340px] gap-6"><${Cal} days=${days} S=${S} del=${del} edit=${startEdit} move=${move} create=${create} onPick=${d=>{setDay(d);setView('dia')}}/><${Todo} day=${day} S=${S} setS=${setS} edit=${startEdit}/></div>
+  <p class="text-xs mu mt-4">Clique em um horário vazio para criar. Clique em um compromisso (ou no lápis) para editar. Arraste o compromisso, ou use o ícone de setas, para mudar de horário ou de dia. A lixeira exclui. Preto cheio: estágio ou plantão. Contorno: aula. Tracejado: pessoal. Cinza: estudo. Caixas pontilhadas: janelas livres.</p>
+ <//>
+
+ <${Sec} id="estrategia" tone="tb" tag="Como organizar o seu dia" right=${fmt(day)} title="Estratégia">
+  <div class="grid lg:grid-cols-[320px_1fr] gap-10 mt-8">
+   <div><p class="text-sm mu mb-3">Como está a sua energia?</p>
+    <div class="flex flex-col gap-2">${EN.map(([k,l])=>html`<button key=${k} class=${'pill text-left '+(S.energy===k?'on':'')} onClick=${()=>setS({...S,energy:k})}>${l}</button>`)}</div>
+    <p class="text-sm mt-5">${ADV[S.energy]}</p>
+    ${RT.sp&&S.energy!=='puxado'&&html`<p class="text-sm mu mt-3">Você saiu de um plantão. Considere marcar Dia puxado / pós-plantão.</p>`}
+    ${RT.N.map(n=>html`<p key=${n} class="text-sm mu mt-2">${n}</p>`)}
+    <p class="text-xs mu mt-4">Seus compromissos ficam fixos. Refeições, descanso e estudo são encaixados nas janelas livres, de acordo com a energia.</p></div>
+   <div>
+    <div class="cd p-5 mb-6"><h3 class="font-bold text-lg tracking-tight mb-3">Melhor forma de estudar neste dia</h3>${RT.T.map((t,i)=>html`<p key=${i} class=${'text-sm '+(i?'mt-3':'')}>${t}</p>`)}</div>
+    ${RT.R.map((r,i)=>html`<div key=${i} class="hl flex gap-5 py-4"><div class="wd text-xl w-24 shrink-0 leading-tight">${m2t(r.s)}<br/><span class="mu text-sm">${m2t(r.e)}</span></div>
+     <div><span class=${'text-[11px] px-2 py-0.5 rounded-full '+(r.k==='fixed'?'bg-[var(--fg)] text-[var(--bg)]':'')} style=${{border:'1px solid color-mix(in srgb,var(--fg) 40%,transparent)'}}>${KL[r.k]}</span>
+     <div class="font-semibold mt-1.5">${r.n}</div><div class="text-sm mu">${r.tip}</div></div></div>`)}
+    <div class="hl pt-5"><button class="pill on !px-5 !py-3 !text-sm" onClick=${apply}>${applied?'Reaplicar rotina na minha agenda':'Aplicar rotina na minha agenda'}</button>
+     ${applied&&html`<p class="text-xs mu mt-2">Blocos inseridos na agenda deste dia. Edite, mova ou exclua qualquer um deles.</p>`}</div></div></div>
+ <//>
+
+ <${Sec} id="estudos" tone="ta" tag="Rodízios do internato" right=${`Domínio geral ${tot}%`} title="Estudos" al="right">
+  <div class="flex items-center gap-5 mt-8"><span class="wd text-5xl md:text-6xl">${tot}%</span><div class="bar flex-1"><i style=${{width:tot+'%'}}/></div></div>
+  <p class="text-sm mu mt-2 max-w-2xl">Cadastre os temas de cada rodízio e liste o que precisa estudar em cada um. O domínio combina as 4 etapas do tema com os pontos concluídos. A bandeira marca o que está atrasado e entra primeiro na estratégia. Tudo pode ser editado, movido ou excluído.</p>
+  <div class="grid md:grid-cols-2 gap-4 mt-6 items-start">${S.areas.map(a=>html`<${Area} key=${a.id} a=${a} areas=${S.areas} setS=${setS}/>`)}</div><${AddArea} setS=${setS}/>
+ <//>
+
+ <${Sec} id="leituras" tone="tb" tag="Livros, diretrizes e artigos" right=${`${S.rd.length} cadastrada(s)`} title="Leituras">
+  <${AddRd} S=${S} setS=${setS}/>
+  ${!S.rd.length&&html`<p class="mu mt-6 max-w-xl">Nenhuma leitura ainda. Cadastre o que você está lendo ou precisa ler. Cada leitura ganha barra de progresso, porcentagem lida e restante, e prazo.</p>`}
+  ${grp.filter(g=>g[1].length).map(([t,l])=>html`<div key=${t} class="mt-8"><h3 class="text-xl font-bold tracking-tight mb-3">${t} <span class="mu text-sm font-normal">${l.length}</span></h3><div class="grid md:grid-cols-2 gap-4 items-start">${l.map(r=>html`<${Reading} key=${r.id} r=${r} S=${S} setS=${setS}/>`)}</div></div>`)}
+ <//>
+ ${sh>0&&U.length>0&&html`<div class="fixed z-50 left-1/2 -translate-x-1/2" style=${{bottom:'calc(1rem + env(safe-area-inset-bottom, 0px))'}}><button class="pill shadow-lg !px-5 !py-2.5" style=${{background:'var(--a-fg)',color:'var(--a-bg)'}} onClick=${undo}>Desfazer última alteração</button></div>`}
+ </main>`}
+ReactDOM.createRoot(document.getElementById('r')).render(html`<${App}/>`);
+</script>
+</body>
+</html>
